@@ -35,7 +35,10 @@ Then:
 
 - Agents: `claude mcp add -s user room-light -- $PWD/.venv/bin/python -m tinylight.mcp`
   (from another machine: `--transport http http://<bridge>.local:8787/mcp --header "Authorization: Bearer <token>"`).
-- Phone: open `http://<bridge>.local:8787/app?token=<token>` and *Add to Home Screen*. The token is in `~/.tinylight/token`.
+- Phone: scan the QR in the menu bar app (`http://tinylight.local/app?k=<key>`) and *Add to Home Screen*.
+  The bridge announces `tinylight.local` over mDNS (dns-sd on macOS, avahi on Linux), so the link survives a new IP;
+  a second bridge on the same Wi-Fi takes `tinylight-xxxx.local`. Port 80 when free, else 8787. The key is in
+  `~/.tinylight/token`; the page keeps it in a cookie. Calibration needs HTTPS (Tailscale link).
 - Apple Home: *Add Accessory → More options → Room light*, code in `~/.tinylight/homekit/PAIRING.txt`.
 - Menu bar app: `app/build.sh`, then copy `app/build/tinyLight.app` to `~/Applications`.
   On another Mac put `{"url": "http://<bridge>.local:8787", "token": "<token>"}` into

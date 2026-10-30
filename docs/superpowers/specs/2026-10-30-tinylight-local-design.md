@@ -1,6 +1,7 @@
 # Permanent home address: tinylight.local
 
-Date: 2026-10-30. Status: approved direction (owner picked option A, mDNS), spec waits for review.
+Date: 2026-10-30. Status: approved 2026-10-31 and built. Changes while building: the key also goes into a
+cookie (iOS shortcuts open the manifest start_url without ?k=); the port is not saved (80 when free at start).
 
 ## Goal
 
