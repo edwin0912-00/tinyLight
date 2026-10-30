@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Light">
@@ -69,6 +69,44 @@
   .al .opts { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
   .icon { background:#232327; border:1px solid var(--line); color:var(--text); border-radius:10px; padding:8px 11px; font-size:15px; }
   .spacer { flex:1; }
+  /* One screen: the page never scrolls; only a long alarm list scrolls inside its card. */
+  html { touch-action:manipulation; }
+  html,body { height:100%; overflow:hidden; overscroll-behavior:none; }
+  body { display:flex; flex-direction:column; height:100dvh; font-size:15px;
+         padding:calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 8px); }
+  header { margin-bottom:8px; } header h1 { font-size:18px; }
+  #snd { border:0; border-radius:999px; padding:6px 11px; font-size:12px; font-weight:600; background:#6ea8ff; color:#06132b; }
+  .perm { display:none; }
+  .card { padding:10px 12px; margin-bottom:8px; border-radius:14px; flex:none; }
+  .knob { width:40px; height:40px; } .power { gap:12px; } .power .val { font-size:22px; } .power .sub { font-size:12px; }
+  label { margin:8px 0 4px; font-size:12px; }
+  input[type=range] { height:26px; border-radius:13px; }
+  input[type=range]::-webkit-slider-thumb { width:26px; height:26px; }
+  .chips { flex-wrap:nowrap; overflow-x:auto; gap:6px; scrollbar-width:none; } .chips::-webkit-scrollbar { display:none; }
+  .chip { padding:7px 11px; font-size:13px; white-space:nowrap; }
+  .muted { font-size:12px; }
+  .switch { width:44px; height:26px; flex:none; } .switch::after { width:20px; height:20px; } .switch.on::after { transform:translateX(18px); }
+  .alarm .time { font-size:30px; } .alarm .name { margin:0 0 8px; }
+  .big { padding:12px; font-size:17px; border-radius:12px; } .ghost { margin-top:6px; padding:10px; font-size:15px; }
+  #alcard { flex:0 1 auto; min-height:0; display:flex; flex-direction:column; }
+  #alarms { overflow-y:auto; min-height:0; margin-top:4px; }
+  .al { padding:6px 0 4px; }
+  .al .top { gap:6px; }
+  .al input[type=time] { font-size:17px; padding:2px 5px; border-radius:8px; }
+  .al .days { margin:0; gap:3px; } .al .days button { width:24px; height:24px; font-size:10px; padding:0; }
+  .al .opts { margin-top:6px; gap:6px; }
+  .al select, .row select { padding:5px 6px; font-size:13px; }
+  .icon { padding:5px 9px; font-size:13px; }
+  .al input[type=time]::-webkit-calendar-picker-indicator { display:none; }
+  .al input[type=time] { width:66px; flex:none; }
+  .al .days { gap:2px; flex:none; } .al .days button { width:22px; height:22px; }
+  #alarms { overflow-x:hidden; }
+  #alcard { overflow:hidden; } body.alarming #alcard { display:none; }  /* a running alarm takes its place */
+  .al .opts { flex-wrap:nowrap; } .al .opts select { flex:1; min-width:0; max-width:none; }
+  .tight { display:flex; align-items:center; gap:6px; margin-top:6px; }
+  .tight select { max-width:none; }
+  body > #nightbtn { margin-top:auto; flex:none; }
+  .err { min-height:0; font-size:12px; }
   .holdbar { touch-action:none; -webkit-user-select:none; user-select:none;
              background:linear-gradient(90deg,#b85c0c calc(var(--p,0)*100%),var(--accent) 0); }
   #nightbtn { margin-top:6px; background:#ff9f43; color:#1a0f04; }
@@ -129,7 +167,7 @@
 </style>
 </head>
 <body>
-<header><span class="dot" id="dot"></span><h1>Room light</h1></header>
+<header><span class="dot" id="dot"></span><h1>Room light</h1><button id="snd">Enable sound</button></header>
 
 <div class="card perm" id="perm">
   <h2>Sound and microphone</h2>
@@ -160,38 +198,30 @@
 </div>
 
 <div class="card">
-  <div class="muted" style="margin-bottom:10px">Scenes</div>
   <div class="chips" id="scenes"></div>
 </div>
 
 <div class="card">
-  <div class="row"><div><div>Daily schedule</div><div class="muted" id="sched">–</div></div><button class="switch" id="schedsw" aria-label="Schedule on or off"></button></div>
-  <div class="row" style="margin-top:14px"><div><div>Next alarm</div><div class="muted" id="next">–</div></div></div>
+  <div class="row"><div>Schedule <span class="muted" id="sched">–</span><div class="muted">Next alarm <span id="next">–</span></div></div><button class="switch" id="schedsw" aria-label="Schedule on or off"></button></div>
 </div>
-<div class="card">
-  <div class="row"><div>Alarms <span class="muted">morning only, 04:00-11:59</span></div><button class="icon" id="addal">+ Add</button></div>
-  <div id="alarms" style="margin-top:8px"></div>
-  <div class="row" style="margin-top:12px">
+<div class="card" id="alcard">
+  <div class="row"><div>Alarms <span class="muted">04:00-11:59</span></div><button class="icon" id="addal">+ Add</button></div>
+  <div id="alarms"></div>
+  <div class="tight">
     <span class="muted">Snooze</span>
     <select id="snoozemin"><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option></select>
-  </div>
-  <div class="row" style="margin-top:10px">
-    <span class="muted">Stops by itself after</span>
+    <span class="spacer"></span>
+    <span class="muted">Stops after</span>
     <select id="ringmin"><option value="1">1 min</option><option value="3">3 min</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option><option value="30">30 min</option></select>
   </div>
-  <div class="row" style="margin-top:10px">
+  <div class="tight">
     <select id="testmode"></select>
-    <button class="icon" id="testal">Test 45 s</button>
+    <button class="icon" id="testal">Test</button>
+    <span class="spacer"></span>
+    <button class="icon" id="pingall">Ping</button>
+    <button class="icon" id="calib">Calibrate</button>
   </div>
-</div>
-
-<div class="card">
-  <div class="muted" style="margin-bottom:4px">Sound on this phone</div>
-  <div class="muted" id="audst">Alarm sound plays here while this page is open on screen.</div>
-  <div class="btns">
-    <button class="chip" id="pingall">Ping all devices</button>
-    <button class="chip" id="calib">Calibrate here</button>
-  </div>
+  <div class="muted" id="audst"></div>
 </div>
 <button class="big" id="nightbtn">Night mode</button>
 <div class="err" id="err"></div>
@@ -273,6 +303,7 @@ function showAlarm(a) {
   const active = a.state === "ringing" || a.state === "snoozed" || a.state === "dawn";
   const until = a.wake_at ? "Snoozed until " + hhmm(new Date(a.wake_at * 1000)) : "Snoozed";
   $("alarm").classList.toggle("show", active);
+  document.body.classList.toggle("alarming", active);
   $("aname").textContent = a.state === "snoozed" ? until : (a.state === "dawn" ? "Sunrise is starting" : (a.name || "Alarm"));
   $("snooze").style.display = a.state === "snoozed" ? "none" : "block";
   $("ring").classList.toggle("on", a.state === "ringing");
@@ -389,7 +420,7 @@ async function unlockAudio() {
   const src = ctx.createBufferSource(); src.buffer = ctx.createBuffer(1, 1, 22050); src.connect(ctx.destination); src.start();
   if (!keep) { keep = new Audio(silentWav(2)); keep.loop = true; keep.setAttribute("playsinline", ""); }
   try { await keep.play(); } catch (e) {}
-  $("sndst").textContent = "allowed"; $("sndst").className = "ok";
+  $("sndst").textContent = "allowed"; $("sndst").className = "ok"; $("snd").style.display = "none";
   localStorage.setItem("tl_sound", "1");
 }
 
@@ -500,7 +531,7 @@ const player = {
     clearInterval(this.timer); this.timer = null; this.ev = null; this.name = null;
     if (this.gain) { this.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.1); const s = this.src; setTimeout(() => s && s.stop(), 600); }
     this.src = null; this.gain = null;
-    $("audst").textContent = "Alarm sound plays here while this page is open on screen.";
+    $("audst").textContent = "";
   },
 };
 
@@ -582,10 +613,10 @@ function renderAlarms() {
     <div class="al" data-i="${i}">
       <div class="top">
         <input type="time" value="${a.time}" min="04:00" max="11:59" data-f="time">
+        <div class="days">${DAYS.map((d, k) => `<button class="${(a.days || []).includes(k) ? "on" : ""}" data-day="${k}">${d}</button>`).join("")}</div>
         <span class="spacer"></span>
         <button class="switch${a.enabled !== false ? " on" : ""}" data-f="enabled" aria-label="Alarm on or off"></button>
       </div>
-      <div class="days">${DAYS.map((d, k) => `<button class="${(a.days || []).includes(k) ? "on" : ""}" data-day="${k}">${d}</button>`).join("")}</div>
       <div class="opts">
         <select data-f="mode">${opt(Object.entries(AL.modes).map(([k, m]) => [k, m.name]), a.mode)}</select>
         <select data-f="sound">${opt(AL.sounds.map(n => [n, n]), a.sound)}</select>
@@ -699,6 +730,9 @@ function onLight(s) {
 if (!("wakeLock" in navigator)) $("nhint").textContent = "This browser cannot keep the screen on: set Auto-Lock to Never while you sleep.";
 if (localStorage.getItem("tl_night") || location.pathname === "/alarm") { openNight(); $("go").textContent = "Resume night mode"; }
 renderPills();
+// No zoom: iOS ignores user-scalable=no for pinch, so block the gesture itself.
+document.addEventListener("gesturestart", e => e.preventDefault());
+$("snd").onclick = async () => { await unlockAudio(); askMic(); chime(0.5); };
 
 loadAlarms(); setInterval(loadAlarms, 60000);
 syncClock(); setInterval(syncClock, 60000);
