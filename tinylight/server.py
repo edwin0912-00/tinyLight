@@ -14,7 +14,7 @@ Clients: menu bar app, MCP connector (stdio or POST /mcp), Apple Home accessory,
   More: /scenes /schedule /alarms /alarm/* /calibrate* /devices /time /sounds/<name>.m4a, POST /mcp
 
 Listens on TINYLIGHT_HOST:TINYLIGHT_PORT (default 0.0.0.0:8787). Requests from other
-hosts need ?token=<contents of token file> or header X-Token.
+hosts need ?token= or ?k=<contents of token file>, header X-Token, or the "tlk" cookie the page sets.
 """
 
 import asyncio
@@ -23,11 +23,13 @@ import os
 import re
 import secrets
 import time
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from urllib.parse import parse_qs, urlparse
 
 from . import paths
+from . import localname
 from . import schedule as sched
 from . import alarm as alarms
 from .drivers import load as load_driver
@@ -38,6 +40,11 @@ from datetime import datetime
 # Push hub: every client keeps one /events stream; stop/snooze/state reach all devices at once.
 SUBS: list = []
 ONLINE: dict = {}  # device name -> number of open /events streams
+LOCAL = {"url": None}  # http://<name>.local[:port] once announced
+NO_KEY = b"""<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Room light</title><body style="font:17px -apple-system,sans-serif;background:#111113;color:#eee;
+display:grid;place-items:center;height:90vh;text-align:center;padding:0 24px">
+<div><h2>Room light</h2><p>Scan the QR code in the light's menu bar app on the computer.</p></div>"""
 STATUS: dict = {}  # device name -> last self-reported status (Bluetooth role/state, clock offset)
 
 
@@ -335,12 +342,22 @@ def main():
             self.end_headers()
             self.wfile.write(data)
 
+        def _page(self, code: int, page: bytes, cookie=None):
+            self.send_response(code)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(page)))
+            if cookie:
+                self.send_header("Set-Cookie", cookie)
+            self.end_headers()
+            self.wfile.write(page)
+
         def _authed(self, q: dict) -> bool:
             if self.client_address[0] in ("127.0.0.1", "::1"):
                 return True
             auth = self.headers.get("Authorization", "")
-            given = q.get("token") or self.headers.get("X-Token") or (
-                auth[7:] if auth.startswith("Bearer ") else "")
+            cookie = SimpleCookie(self.headers.get("Cookie", "")).get("tlk")
+            given = q.get("token") or q.get("k") or self.headers.get("X-Token") or (
+                auth[7:] if auth.startswith("Bearer ") else "") or (cookie.value if cookie else "")
             return secrets.compare_digest(given, token)
 
         def do_POST(self):
@@ -426,7 +443,8 @@ def main():
             u = urlparse(self.path)
             q = {k: v[-1] for k, v in parse_qs(u.query).items()}
             local = self.client_address[0] in ("127.0.0.1", "::1")
-            if u.path in ("/manifest.webmanifest", "/icon.png", "/apple-touch-icon.png", "/favicon.ico", "/hdr-white.mp4"):
+            if u.path in ("/manifest.webmanifest", "/icon.png", "/apple-touch-icon.png", "/favicon.ico", "/hdr-white.mp4",
+                          "/keepawake.mp4"):
                 name = "icon.png" if u.path == "/favicon.ico" else u.path[1:]
                 data = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "web", name), "rb").read()
                 self.send_response(200)
@@ -437,19 +455,19 @@ def main():
                 self.end_headers()
                 self.wfile.write(data)
                 return
+            page_path = u.path in ("/", "/app", "/alarm")
             if not self._authed(q):
+                if page_path:  # someone on the Wi-Fi without the key: a hint, not JSON
+                    return self._page(401, NO_KEY)
                 return self._reply(401, {"error": "token required"})
-            q.pop("token", None)
-            if u.path in ("/", "/app", "/alarm"):
+            keyed = bool(q.pop("token", None) or q.pop("k", None))
+            if page_path:
                 # One phone page: remote by day, night mode inside it. /alarm is an old alias of /app.
+                # The key from the QR goes into a cookie: a home-screen shortcut opens ./app without it.
                 page = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "web",
                                          "app.html"), "rb").read()
-                self.send_response(200)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Content-Length", str(len(page)))
-                self.end_headers()
-                self.wfile.write(page)
-                return
+                return self._page(200, page, f"tlk={token}; Max-Age=315360000; Path=/; SameSite=Lax; HttpOnly"
+                                  if keyed else None)
             if u.path == "/ping":
                 # Short sound on one device or all of them: find a phone, test speakers, wake someone.
                 with SUBS_LOCK:
@@ -468,6 +486,8 @@ def main():
                 host = socket.gethostname()
                 host = host if host.endswith(".local") else host + ".local"
                 links = {"lan": f"http://{host}:{self.server.server_address[1]}", "token": token}
+                if LOCAL["url"]:
+                    links["local"] = LOCAL["url"]
                 try:  # the Tailscale app's CLI cannot run under launchd ("GUI failed to start"): use the file
                     with open(os.path.join(os.path.dirname(STATE_FILE), "links.json")) as f:
                         links.update(json.load(f))
@@ -692,7 +712,7 @@ def main():
                 self._reply(503, {"error": f"{type(e).__name__}: {e}"})
 
         def log_message(self, fmt, *args):
-            line = re.sub(r"token=[^&\s\"]*", "token=***", fmt % args)
+            line = re.sub(r"\b(token|k)=[^&\s\"]*", r"\1=***", fmt % args)
             print(f"{time.strftime('%F %T')} {self.client_address[0]} {line}", flush=True)
 
     host = os.environ.get("TINYLIGHT_HOST", "0.0.0.0")
@@ -700,6 +720,19 @@ def main():
     print(f"tinyLight bridge ({light.driver.title}) on http://{host}:{port}", flush=True)
     srv = ThreadingHTTPServer((host, port), H)
     srv.daemon_threads = True  # long-lived /events streams must not block shutdown
+    if host == "0.0.0.0" and os.environ.get("TINYLIGHT_LOCALNAME", "1") != "0":
+        # Home link without a port number when port 80 is free (macOS lets a normal user bind it).
+        link_port = port
+        if port != 80:
+            try:
+                web = type("Web", (ThreadingHTTPServer,), {"allow_reuse_address": False})((host, 80), H)  # never share 80
+                web.daemon_threads = True
+                Thread(target=web.serve_forever, daemon=True).start()
+                link_port = 80
+            except OSError:
+                pass
+        LOCAL["url"] = localname.start(link_port, token)
+        print(f"home link: {LOCAL['url'] or 'none (no mDNS announcer)'}", flush=True)
     srv.serve_forever()
 
 

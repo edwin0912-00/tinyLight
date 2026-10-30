@@ -1,5 +1,6 @@
 // Phone link as a QR code: one page (/app) = remote, with night mode inside it. URLs come from the bridge (/links):
-// the permanent Tailscale HTTPS address when it exists, else the home-network address with the token.
+// the permanent home address http://<name>.local with the key, else Tailscale HTTPS, else the IP address with the key.
+// When both exist, Tailscale is a "copy" line for use away from home.
 import SwiftUI
 import AppKit
 import CoreImage.CIFilterBuiltins
@@ -21,10 +22,20 @@ struct PhoneQRView: View {
     @State private var link: String?
     @State private var note = ""
     @State private var copied: String?
+    @State private var away: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             card("Room light", "Remote and night mode", link)
+            if let away {
+                Button(copied == away ? "Copied" : "Away from home: copy link") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(away, forType: .string)
+                    withAnimation { copied = away }
+                }
+                .buttonStyle(.plain).font(.system(size: 10)).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+            }
             Text(note).font(.system(size: 10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .task { await load() }
@@ -56,8 +67,13 @@ struct PhoneQRView: View {
 
     func load() async {
         guard let j = await light.get(light.url("/links")) else { note = "Bridge not reachable."; return }
-        if let ts = j["tailscale"] as? String {
-            link = ts + "/app"
+        let ts = (j["tailscale"] as? String).map { $0 + "/app" }
+        if let home = j["local"] as? String, let tok = j["token"] as? String {
+            link = home + "/app?k=" + tok
+            away = ts
+            note = "Permanent link on this Wi-Fi. Scan, then Share → Add to Home Screen."
+        } else if let ts {
+            link = ts
             note = "Permanent link over Tailscale (turn Tailscale on in the phone). Scan, then Share → Add to Home Screen."
         } else if let lan = j["lan"] as? String, let tok = j["token"] as? String {
             link = lan + "/app?token=" + tok
