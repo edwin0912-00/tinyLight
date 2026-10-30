@@ -72,8 +72,10 @@
   /* One screen: the page never scrolls; only a long alarm list scrolls inside its card. */
   html { touch-action:manipulation; }
   html,body { height:100%; overflow:hidden; overscroll-behavior:none; }
-  body { display:flex; flex-direction:column; height:100dvh; font-size:15px;
-         padding:calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 8px); }
+  body { height:100dvh; padding:0; font-size:15px; }
+  /* --z: zoom to the screen width; --g: 0..1.5, how much the spare height grows the controls. */
+  #ui { display:flex; flex-direction:column; zoom:var(--z,1); height:100%;
+        padding:calc(env(safe-area-inset-top) / var(--z,1) + 8px) 12px calc(env(safe-area-inset-bottom) / var(--z,1) + 8px); }
   header { margin-bottom:8px; } header h1 { font-size:18px; }
   #snd { border:0; border-radius:999px; padding:6px 11px; font-size:12px; font-weight:600; background:#6ea8ff; color:#06132b; }
   .perm { display:none; }
@@ -103,6 +105,15 @@
   #alarms { overflow-x:hidden; }
   #alcard { overflow:hidden; } body.alarming #alcard { display:none; }  /* a running alarm takes its place */
   .al .opts { flex-wrap:nowrap; } .al .opts select { flex:1; min-width:0; max-width:none; }
+  .card { padding:calc(10px + 6px*var(--g,0)) calc(12px + 4px*var(--g,0)); margin-bottom:calc(8px + 6px*var(--g,0)); }
+  .knob { width:calc(40px + 24px*var(--g,0)); height:calc(40px + 24px*var(--g,0)); }
+  .power .val { font-size:calc(22px + 12px*var(--g,0)); }
+  label { margin:calc(8px + 8px*var(--g,0)) 0 calc(4px + 4px*var(--g,0)); }
+  input[type=range] { height:calc(26px + 20px*var(--g,0)); border-radius:calc(13px + 10px*var(--g,0)); }
+  input[type=range]::-webkit-slider-thumb { width:calc(26px + 20px*var(--g,0)); height:calc(26px + 20px*var(--g,0)); }
+  .chip { padding:calc(7px + 4px*var(--g,0)) calc(11px + 3px*var(--g,0)); }
+  .al { padding:calc(6px + 4px*var(--g,0)) 0 calc(4px + 4px*var(--g,0)); }
+  #alcard { flex:1 1 auto; } #alarms + .tight { margin-top:auto; }
   .tight { display:flex; align-items:center; gap:6px; margin-top:6px; }
   .tight select { max-width:none; }
   body > #nightbtn { margin-top:auto; flex:none; }
@@ -167,6 +178,7 @@
 </style>
 </head>
 <body>
+<main id="ui">
 <header><span class="dot" id="dot"></span><h1>Room light</h1><button id="snd">Enable sound</button></header>
 
 <div class="card perm" id="perm">
@@ -225,6 +237,7 @@
 </div>
 <button class="big" id="nightbtn">Night mode</button>
 <div class="err" id="err"></div>
+</main>
 
 <section class="ov" id="nm">
   <div class="scr on" id="nstart">
@@ -730,6 +743,25 @@ function onLight(s) {
 if (!("wakeLock" in navigator)) $("nhint").textContent = "This browser cannot keep the screen on: set Auto-Lock to Never while you sleep.";
 if (localStorage.getItem("tl_night") || location.pathname === "/alarm") { openNight(); $("go").textContent = "Resume night mode"; }
 renderPills();
+
+// Fill the screen: zoom to the width, then let the spare height grow the controls.
+function fit() {
+  const ui = $("ui"), r = document.documentElement.style;
+  r.setProperty("--g", 0); r.setProperty("--z", 1);
+  ui.style.height = "auto"; $("alarms").style.maxHeight = "none";
+  const natural = ui.scrollHeight;
+  const z = Math.max(1, Math.min(innerWidth / 375, innerHeight / natural));
+  const spare = innerHeight / z - natural;
+  r.setProperty("--z", z.toFixed(3));
+  r.setProperty("--g", Math.max(0, Math.min(1.5, spare / 210)).toFixed(3));
+  ui.style.height = (innerHeight / z) + "px"; $("alarms").style.maxHeight = "";
+}
+addEventListener("resize", fit);
+// Refit when the alarm list is redrawn or an alarm starts/ends (fit itself changes neither).
+const refit = new MutationObserver(() => requestAnimationFrame(fit));
+refit.observe($("alarms"), { childList: true });
+refit.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+fit();
 // No zoom: iOS ignores user-scalable=no for pinch, so block the gesture itself.
 document.addEventListener("gesturestart", e => e.preventDefault());
 $("snd").onclick = async () => { await unlockAudio(); askMic(); chime(0.5); };
