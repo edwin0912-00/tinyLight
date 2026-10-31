@@ -95,7 +95,13 @@ def test_bridge_with_dummy_driver():
             assert e.code == 401 and b"Scan the QR" in e.read()
         r = urllib.request.urlopen(lan + "/app?k=" + token)
         cookie = r.headers["Set-Cookie"].split(";")[0]
-        assert cookie == "tlk=" + token and b"<main id=\"ui\">" in r.read()
+        page = r.read()
+        assert cookie == "tlk=" + token and b"<main id=\"ui\">" in page
+        # iOS shortcuts open the manifest start_url without Safari cookies: the key must ride in it.
+        assert f'href="manifest.webmanifest?k={token}"'.encode() in page
+        m = json.load(urllib.request.urlopen(lan + "/manifest.webmanifest?k=" + token))
+        assert m["start_url"] == "./app?k=" + token
+        assert json.load(urllib.request.urlopen(lan + "/manifest.webmanifest?k=wrong"))["start_url"] == "./app"
         st = json.load(urllib.request.urlopen(urllib.request.Request(lan + "/state", headers={"Cookie": cookie})))
         assert "brightness" in st
         # Snooze in a 20 s test alarm (x60): 5 min = 5 s, dimmed, then the last 3 s rise again.
