@@ -447,6 +447,8 @@ def main():
                           "/keepawake.mp4"):
                 name = "icon.png" if u.path == "/favicon.ico" else u.path[1:]
                 data = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "web", name), "rb").read()
+                if name.endswith("manifest") and secrets.compare_digest(q.get("k", ""), token):
+                    data = data.replace(b'"./app"', f'"./app?k={token}"'.encode())  # the shortcut opens with the key
                 self.send_response(200)
                 self.send_header("Content-Type", "application/manifest+json" if name.endswith("manifest")
                                  else "video/mp4" if name.endswith(".mp4") else "image/png")
@@ -466,6 +468,8 @@ def main():
                 # The key from the QR goes into a cookie: a home-screen shortcut opens ./app without it.
                 page = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "web",
                                          "app.html"), "rb").read()
+                if not local:  # LAN phone: the manifest (and so the home-screen shortcut) carries the key
+                    page = page.replace(b'href="manifest.webmanifest"', f'href="manifest.webmanifest?k={token}"'.encode())
                 return self._page(200, page, f"tlk={token}; Max-Age=315360000; Path=/; SameSite=Lax; HttpOnly"
                                   if keyed else None)
             if u.path == "/ping":
