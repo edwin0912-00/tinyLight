@@ -1,11 +1,19 @@
 # tinyLight
 
-Run a Bluetooth light without its vendor app: from AI agents (MCP), Apple Home, a macOS menu bar app,
-a phone page, a daily light curve and sunrise alarms. One Mac keeps the Bluetooth link; everything
-else talks to it over the network.
+One Mac holds the Bluetooth connection to a Nanlite lamp. Set the light from Apple Home, a phone, the Mac menu bar or an MCP client. The bridge also runs sunrise alarms and a daily brightness and color temperature curve.
 
-Built on a Nanlite light (Feasycom Bluetooth mesh). Other lights plug in as drivers, and the
-`tinylight connect` helper walks you from "unknown light" to a working driver.
+[Connect a light](#quick-start-macos) · [Write a driver](docs/connect-any-light.md) · [Nanlite protocol notes](docs/nanlite-mesh.md)
+
+## Try it without a lamp
+
+With Python 3.10 or later, run these from the checkout.
+
+```sh
+PYTHONPATH=. python3 tests/test_core.py
+python3 tests/test_homekit_listener.py
+```
+
+The [bridge test](tests/test_core.py) starts a temporary server with a dummy driver, sets brightness to 40% at 3000 K, then switches to hue and saturation. It checks that a phone without a key gets a pairing prompt. The [listener test](tests/test_homekit_listener.py) checks that HomeKit can listen across interfaces when the Mac changes address. Neither check needs a paired accessory.
 
 ## What you get
 
@@ -51,7 +59,7 @@ For an unknown light it saves the GATT table and points to the next steps:
 [docs/connect-any-light.md](docs/connect-any-light.md). The Nanlite story, with every dead end, is in
 [docs/nanlite-mesh.md](docs/nanlite-mesh.md).
 
-## Things we measured the hard way
+## Field notes
 
 - macOS gives Bluetooth only to Terminal.app or a LaunchAgent with permission; over SSH bleak fails.
 - A light that holds a connection stops advertising, so scans do not see it while the bridge runs.
