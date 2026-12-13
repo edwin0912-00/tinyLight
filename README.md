@@ -1,5 +1,7 @@
 # tinyLight
 
+[Little helpers](https://github.com/edwin0912-00/little-helpers) · Light and wake-up routines
+
 One Mac holds the Bluetooth connection to a Nanlite lamp. Set the light from Apple Home, a phone, the Mac menu bar or an MCP client. The bridge also runs sunrise alarms and a daily brightness and color temperature curve.
 
 [Connect a light](#quick-start-macos) · [Write a driver](docs/connect-any-light.md) · [Nanlite protocol notes](docs/nanlite-mesh.md)
