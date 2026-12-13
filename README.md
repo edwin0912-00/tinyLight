@@ -6,6 +6,27 @@ One Mac holds the Bluetooth connection to a Nanlite lamp. Set the light from App
 
 [Connect a light](#quick-start-macos) · [Write a driver](docs/connect-any-light.md) · [Nanlite protocol notes](docs/nanlite-mesh.md)
 
+## From the desk to the bedside
+
+<table>
+<tr><td width="38%"><img src="docs/phone.png" alt="Phone controls, saved scenes and separate alarm times for weekdays and weekends"></td>
+<td valign="top">
+
+**Reading after dark**<br>
+Keep the light low and warm. Save the settings as a scene so you can recall them from your phone.
+
+<img src="docs/temperature.gif" alt="Brightness and white temperature rising together, then returning to the reading setting">
+
+**Working at a desk**<br>
+Raise the brightness and move the white temperature toward daylight. The schedule can follow sunset.
+
+**Waking up**<br>
+Use a 07:15 weekday alarm, then let the weekend start at 09:00. Choose the sound for each alarm separately.
+
+</td></tr></table>
+
+*Phone interface captured with sample settings. The animation shows control values, not a luminance measurement.*
+
 ## Try it without a lamp
 
 With Python 3.10 or later, run these from the checkout.
