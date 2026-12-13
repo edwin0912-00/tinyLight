@@ -101,3 +101,5 @@ localhost only. Keys, token and state live in `$TINYLIGHT_HOME` and are git-igno
 
 MIT. Nanlite driver code derives from nicholasmullikin/nanlite (MIT); credits for protocol notes, the
 TEA key and the CC0 sounds are in [THIRD_PARTY.md](THIRD_PARTY.md). Not affiliated with Nanlite.
+
+**Project maintainer** · [Edwin Novak](https://github.com/edwin0912-00) · [MIT](LICENSE). Existing contributor and third-party notices remain in effect.
