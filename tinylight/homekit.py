@@ -154,7 +154,9 @@ class RoomLight(Accessory):
 async def amain():
     # driver.start() uses asyncio.SafeChildWatcher, removed in Python 3.14: run our own loop.
     os.makedirs(STATE_DIR, exist_ok=True)
-    driver = AccessoryDriver(port=51826, persist_file=os.path.join(STATE_DIR, "room-light.state"),
+    # DHCP can change the LAN address while this long-running process stays alive.
+    # dns-sd follows the host address; keep the HAP socket reachable on every interface.
+    driver = AccessoryDriver(listen_address="0.0.0.0", port=51826, persist_file=os.path.join(STATE_DIR, "room-light.state"),
                              loop=asyncio.get_running_loop(),
                              async_zeroconf_instance=DnsSdAdvertiser())
     acc = RoomLight(driver, "Room light")
