@@ -53,3 +53,5 @@ SOFTWARE.
 ## Libraries (installed, not vendored)
 
 bleak (MIT), cryptography (Apache-2.0 / BSD), HAP-python (Apache-2.0, optional).
+
+Thanks to [Henrik Blidh and the Bleak contributors](https://github.com/hbldh/bleak) for the Bluetooth client (MIT), [PyCA](https://github.com/pyca/cryptography) for cryptography (Apache-2.0 OR BSD-3-Clause), and [HAP-python contributors](https://github.com/ikalchev/HAP-python) for the optional Apple Home integration (Apache-2.0). Network discovery can use [python-zeroconf](https://github.com/python-zeroconf/python-zeroconf) under its LGPL terms. Apple supplies the system frameworks, including the private display brightness API. The web icons and calibration clips do not have separate provenance records.
